@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HandCode Judge — {{ selected_problem.title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<!-- ── NAVBAR ───────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <span class="brand-icon">✍️</span>
+    <span class="brand-name">HandCode<span class="brand-accent">Judge</span></span>
+  </div>
+  <div class="nav-tagline">Write it on paper. We'll grade it.</div>
+</nav>
+
+<!-- ── MAIN LAYOUT ──────────────────────────────────── -->
+<div class="layout">
+
+  <!-- LEFT: Problem Panel -->
+  <aside class="problem-panel">
+    <div class="panel-header">
+      <span class="panel-icon">📋</span> Problems
+    </div>
+
+    <!-- Problem Selector -->
+    <div class="problem-list">
+      {% for p in problems %}
+      <a href="/?problem={{ p.id }}"
+         class="problem-item {% if p.id == selected_problem.id %}active{% endif %}">
+        {{ p.title }}
+      </a>
+      {% endfor %}
+    </div>
+
+    <!-- Problem Description -->
+    <div class="problem-description">
+      <h2 class="problem-title">{{ selected_problem.title }}</h2>
+      <pre class="problem-text">{{ selected_problem.description }}</pre>
+
+      <div class="tc-preview">
+        <span class="tc-label">Test Cases</span>
+        <span class="tc-count">{{ selected_problem.test_cases | length }}</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT: Submission Panel -->
+  <main class="submission-panel">
+    <div class="mode-tabs">
+      <button class="tab-btn active" id="tab-image" onclick="switchTab('image')">
+        📷 Upload Handwritten Image
+      </button>
+      <button class="tab-btn" id="tab-text" onclick="switchTab('text')">
+        ⌨️ Paste Code (Text)
+      </button>
+    </div>
+
+    <!-- IMAGE UPLOAD FORM -->
+    <form method="POST" action="/judge" enctype="multipart/form-data" id="form-image" class="judge-form">
+      <input type="hidden" name="problem_id" value="{{ selected_problem.id }}"/>
+      <input type="hidden" name="mode" value="image"/>
+
+      <div class="upload-zone" id="upload-zone"
+           ondragover="handleDragOver(event)"
+           ondragleave="handleDragLeave(event)"
+           ondrop="handleDrop(event)">
+        <div class="upload-icon">📸</div>
+        <p class="upload-title">Drag & drop your handwritten code image</p>
+        <p class="upload-sub">JPG, PNG, WEBP — max 10 MB</p>
+        <label class="upload-btn" for="image-input">Choose File</label>
+        <input type="file" id="image-input" name="image"
+               accept=".png,.jpg,.jpeg,.webp,.bmp"
+               onchange="previewFile(this)" hidden/>
+        <p class="file-name-display" id="file-name">No file selected</p>
+        <img id="preview-img" class="img-preview" src="" alt="Preview"/>
+      </div>
+
+      <button type="submit" class="run-btn" onclick="showLoading()">
+        <span id="run-label">⚡ Run Code</span>
+        <div id="run-spinner" class="spinner hidden"></div>
+      </button>
+    </form>
+
+    <!-- TEXT PASTE FORM -->
+    <form method="POST" action="/judge" id="form-text" class="judge-form hidden">
+      <input type="hidden" name="problem_id" value="{{ selected_problem.id }}"/>
+      <input type="hidden" name="mode" value="text"/>
+
+      <div class="code-editor-wrap">
+        <div class="editor-header">
+          <span>🐍 Python</span>
+          <span class="editor-hint">Tip: match the function name shown in the problem</span>
+        </div>
+        <textarea name="code_text" class="code-textarea" spellcheck="false"
+                  placeholder="def add(a, b):&#10;    return a + b"></textarea>
+      </div>
+
+      <button type="submit" class="run-btn">
+        ⚡ Run Code
+      </button>
+    </form>
+
+  </main>
+</div>
+
+<!-- ── LOADING OVERLAY ───────────────────────────────── -->
+<div class="loading-overlay hidden" id="loading-overlay">
+  <div class="loading-box">
+    <div class="loading-spinner"></div>
+    <p class="loading-title">Analyzing your handwriting…</p>
+    <p class="loading-sub">Running OCR → Cleaning code → Testing…</p>
+  </div>
+</div>
+
+<script>
+  // ── Tab switching ────────────────────────────────────
+  function switchTab(mode) {
+    const imgForm  = document.getElementById('form-image');
+    const txtForm  = document.getElementById('form-text');
+    const tabImg   = document.getElementById('tab-image');
+    const tabTxt   = document.getElementById('tab-text');
+
+    if (mode === 'image') {
+      imgForm.classList.remove('hidden');
+      txtForm.classList.add('hidden');
+      tabImg.classList.add('active');
+      tabTxt.classList.remove('active');
+    } else {
+      imgForm.classList.add('hidden');
+      txtForm.classList.remove('hidden');
+      tabImg.classList.remove('active');
+      tabTxt.classList.add('active');
+    }
+  }
+
+  // ── File preview ─────────────────────────────────────
+  function previewFile(input) {
+    const display = document.getElementById('file-name');
+    const preview = document.getElementById('preview-img');
+
+    if (input.files && input.files[0]) {
+      const file = input.files[0];
+      display.textContent = file.name;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  // ── Drag & drop ──────────────────────────────────────
+  function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('upload-zone').classList.add('drag-over');
+  }
+  function handleDragLeave(e) {
+    document.getElementById('upload-zone').classList.remove('drag-over');
+  }
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('upload-zone').classList.remove('drag-over');
+    const input = document.getElementById('image-input');
+    input.files = e.dataTransfer.files;
+    previewFile(input);
+  }
+
+  // ── Loading overlay ───────────────────────────────────
+  function showLoading() {
+    const fileInput = document.getElementById('image-input');
+    if (!fileInput.files || fileInput.files.length === 0) return; // let browser handle validation
+    document.getElementById('loading-overlay').classList.remove('hidden');
+    document.getElementById('run-label').style.display = 'none';
+    document.getElementById('run-spinner').classList.remove('hidden');
+  }
+</script>
+</body>
+</html>

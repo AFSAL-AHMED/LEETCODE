@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Results — {{ data.problem.title }} | HandCode Judge</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<!-- ── NAVBAR ───────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <a href="/" style="text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px;">
+      <span class="brand-icon">✍️</span>
+      <span class="brand-name">HandCode<span class="brand-accent">Judge</span></span>
+    </a>
+  </div>
+  <a href="/?problem={{ data.problem.id }}" class="back-btn">← Back to Problems</a>
+</nav>
+
+<!-- ── VERDICT BANNER ────────────────────────────────── -->
+{% set passed = data.summary.passed %}
+{% set total  = data.summary.total %}
+{% set all_pass = (passed == total and total > 0) %}
+
+<div class="verdict-banner {% if all_pass %}verdict-success{% elif passed == 0 and not data.syntax_ok %}verdict-error{% else %}verdict-partial{% endif %}">
+  {% if not data.syntax_ok %}
+    <span class="verdict-icon">⛔</span>
+    <div>
+      <div class="verdict-title">Syntax Error</div>
+      <div class="verdict-sub">Could not run — fix your code first</div>
+    </div>
+  {% elif all_pass %}
+    <span class="verdict-icon">🎉</span>
+    <div>
+      <div class="verdict-title">All Test Cases Passed!</div>
+      <div class="verdict-sub">{{ passed }} / {{ total }} — Great work!</div>
+    </div>
+  {% else %}
+    <span class="verdict-icon">⚠️</span>
+    <div>
+      <div class="verdict-title">{{ passed }} / {{ total }} Passed</div>
+      <div class="verdict-sub">{{ data.summary.failed }} test case(s) failed — review below</div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- ── MAIN CONTENT ──────────────────────────────────── -->
+<div class="result-layout">
+
+  <!-- LEFT: Extracted code -->
+  <aside class="code-panel">
+    <div class="panel-header">
+      <span>🐍 Extracted Code</span>
+      {% if data.ocr_used %}
+        <span class="badge-ocr">OCR</span>
+      {% else %}
+        <span class="badge-text">Text</span>
+      {% endif %}
+    </div>
+
+    {% if not data.syntax_ok %}
+      <div class="syntax-error-box">
+        <strong>⛔ Syntax Error:</strong><br/>
+        <code>{{ data.syntax_error }}</code>
+      </div>
+    {% endif %}
+
+    <pre class="code-block"><code>{{ data.code if data.code else "(no code extracted)" }}</code></pre>
+  </aside>
+
+  <!-- RIGHT: Test results -->
+  <main class="results-panel">
+    <div class="panel-header">
+      <span>🧪 Test Cases</span>
+      <span class="summary-pill">
+        {{ data.summary.passed }}/{{ data.summary.total }} Passed
+      </span>
+    </div>
+
+    {% if data.results %}
+    <div class="results-list">
+      {% for r in data.results %}
+      <div class="result-card {{ r.status }}">
+        <div class="card-header">
+          <span class="case-label">Test Case {{ r.case_num }}</span>
+          <span class="status-badge {{ r.status }}">
+            {% if r.status == 'passed' %}✅ Passed
+            {% elif r.status == 'failed' %}❌ Failed
+            {% elif r.status == 'timeout' %}⏱️ Timeout
+            {% else %}💥 Error{% endif %}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="result-row">
+            <span class="row-label">Input</span>
+            <code class="row-val">{{ r.input }}</code>
+          </div>
+          <div class="result-row">
+            <span class="row-label">Expected</span>
+            <code class="row-val expected">{{ r.expected }}</code>
+          </div>
+          {% if r.status != 'timeout' %}
+          <div class="result-row">
+            <span class="row-label">Got</span>
+            <code class="row-val {% if r.status == 'passed' %}got-correct{% else %}got-wrong{% endif %}">
+              {% if r.actual is none %}—{% else %}{{ r.actual }}{% endif %}
+            </code>
+          </div>
+          {% endif %}
+          {% if r.error_msg %}
+          <div class="error-detail">
+            <span class="row-label">Error</span>
+            <pre class="error-pre">{{ r.error_msg }}</pre>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="no-results">
+      <p>No test cases were run.</p>
+      {% if data.syntax_error %}
+        <p class="error-hint">{{ data.syntax_error }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Try again -->
+    <div class="action-row">
+      <a href="/?problem={{ data.problem.id }}" class="run-btn">↩ Try Again</a>
+      <a href="/" class="outline-btn">📋 All Problems</a>
+    </div>
+  </main>
+
+</div>
+</body>
+</html>
